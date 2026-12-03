@@ -435,6 +435,54 @@ function consentBanner(html) {
   return out;
 }
 
+// ── 7а. Телефон: панель связи и первый экран ──────────────────────────────────────────
+// 04.12.2026: 80 из 89 кликов рекламы — с телефонов, а на первом экране телефона не было
+// ни номера, ни мессенджера, кнопки героя под окном cookie. Внизу экрана — «Позвонить»,
+// «WhatsApp» и «Рассчитать» (к калькулятору страницы) или «Записаться». Номер и ссылку
+// берёт со страницы. Только до 767px и только на самом сайте: в холсте панели нет. Нажатия
+// считает слушатель «клик по связи» из п. 7. Окно cookie поднимается над панелью; пока
+// открыта клавиатура (фокус в поле формы), панель прячется. Герой на телефоне: текст и
+// кнопки над фото, было фото сверху.
+const BAR_MARK = "lg-contact-bar";
+const BAR =
+  `<style>/*${BAR_MARK}*/@media (max-width:767px){.master_hero-home:not(#lgcmsx){flex-direction:column}` +
+  `#lg-cbar{position:fixed;left:0;right:0;bottom:0;z-index:998;display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;box-shadow:0 -6px 24px rgba(12,41,89,.14)}` +
+  `#lg-cbar a{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;font-family:inherit;font-weight:700;font-size:15px;line-height:1.1;text-decoration:none;color:#fff;background:#0c2959}` +
+  `#lg-cbar a.wa{background:#168a46}#lg-cbar a.go{background:#cfdcf7;color:#0c2959}` +
+  `body.lg-has-cbar{padding-bottom:calc(64px + env(safe-area-inset-bottom))}body.lg-has-cbar #lg-consent{bottom:76px!important}body.lg-cbar-off #lg-cbar{display:none}}` +
+  `@media (min-width:768px){#lg-cbar{display:none}}</style>` +
+  `<script>/*${BAR_MARK}*/(function(){if(window.top!==window)return;` +
+  `if(!(/^(www\\.)?allclean\\.md$/.test(location.hostname)||/[?&]lgbar/.test(location.search)))return;` +
+  `var p=location.pathname,ru=/^\\/ru(\\/|$)/.test(p);if(/thank-you/.test(p)||document.getElementById("lg-cbar"))return;` +
+  `var q=function(s){return document.querySelector(s);},tl=q('a[href^="tel:+"]'),wl=q('a[href*="api.whatsapp.com/send"],a[href*="wa.me/"]');` +
+  `var t=ru?["Позвонить","WhatsApp","Рассчитать","Записаться"]:["Sună","WhatsApp","Calculează","Programare"];` +
+  `var h='<a href="'+(tl?tl.getAttribute("href"):"tel:+37379955044")+'">'+t[0]+'</a>'+` +
+  `'<a class="wa" href="'+(wl?wl.getAttribute("href"):"https://api.whatsapp.com/send?phone=37379955044")+'" target="_blank" rel="noopener">'+t[1]+'</a>';` +
+  `if(q("#calc-section"))h+='<a class="go" href="#calc-section">'+t[2]+'</a>';` +
+  `else if(p.indexOf("book-cleaning")<0)h+='<a class="go" href="'+(ru?"/ru/book-cleaning":"/book-cleaning")+'">'+t[3]+'</a>';` +
+  `var b=document.createElement("nav");b.id="lg-cbar";b.setAttribute("aria-label",ru?"Связаться":"Contact");b.innerHTML=h;` +
+  `document.body.appendChild(b);document.body.classList.add("lg-has-cbar");` +
+  `document.addEventListener("focusin",function(e){if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))document.body.classList.add("lg-cbar-off");});` +
+  `document.addEventListener("focusout",function(){document.body.classList.remove("lg-cbar-off");});})();</script>`;
+function contactBar(html) {
+  if (html.includes(BAR_MARK)) return html;
+  return swapRe(html, "ui:contact-bar", /<\/body>/, BAR + "</body>");
+}
+
+// Главная на ширине 992–1279: правка клиента задаёт H1 героя ширину 784px (инлайн), а колонка
+// там 410–540px — заголовок вылезал за карточку и обрезался с обеих сторон. Ширина — по колонке.
+// На /ru ещё и слово «Профессиональные» шире колонки при 64px — кегль от ширины окна, не больше 64px.
+// Только главные: у страниц услуг своя вёрстка героя.
+const H1FIT_MARK = "lg-home-h1-fit";
+function homeH1Fit(html) {
+  const u = pageUrl(html);
+  if (html.includes(H1FIT_MARK) || (u !== SITE + "/" && u !== SITE + "/ru")) return html;
+  const sel = ".section_hero-home h1.heading_hero-home";
+  const fs = u === SITE + "/ru" ? `${sel} :not(#lgcmsx){font-size:min(64px,calc(5.2vw - 11px))!important}` : "";
+  return swapRe(html, "home:h1-fit", /<\/head>/,
+    `<style>/*${H1FIT_MARK}*/@media (min-width:992px) and (max-width:1279px){${sel}:not(#lgcmsx){width:100%!important}${fs}}</style></head>`);
+}
+
 // ── 8. Денежные страницы (allclean-marketing/SEO_GROWTH_PLAN.md, разделы 4–5) ──────────
 // Только факты, которые уже есть на сайте: цены — со страницы (pagePrice) или из PRICES,
 // часы, гарантия и район — если страница сама их называет.
@@ -579,6 +627,8 @@ export function applySeoFixes(html, lang) {
   out = thanks(out);
   out = antispam(out);
   out = consentBanner(out);
+  out = contactBar(out);
+  out = homeH1Fit(out);
   return out;
 }
 
@@ -596,7 +646,8 @@ export function seoReport() {
 export function assertSeoApplied() {
   const required = ["slash:abs", "tel:plus", "tg:phone", "viber:chat", "social:facebook", "social:linkedin", "social:instagram", "favicon", "org:jsonld", "thanks:redirect", "forms:antispam", "consent:banner",
     "ld:faq-sync", "ld:offers",
-    "ld:provider", "ld:article", "footer:maps", "ads:contact-click", "phone:calc-zero", "phone:book-zero"];
+    "ld:provider", "ld:article", "footer:maps", "ads:contact-click", "phone:calc-zero", "phone:book-zero",
+    "ui:contact-bar", "home:h1-fit"];
   const missing = required.filter((k) => !(counts.get(k) > 0));
   if (missing.length) {
     throw new Error("seo-fixes: не применились правки — " + missing.join(", ") +
